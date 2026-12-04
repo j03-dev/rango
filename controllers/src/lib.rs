@@ -7,14 +7,18 @@ use rusql_alchemy::prelude::*;
 use std::str::FromStr;
 
 mod custom_response {
-    pub use rocket::{
+    use rocket::{
         http::Status,
         response::status::Custom,
-        serde::json::{json, Json, Value},
+        serde::json::{json, Value},
     };
 
     type V = Custom<Value>;
     pub type Response = Result<V, V>;
+
+    pub fn custom_msg(status: Status, message: impl ToString) -> Custom<Value> {
+        Custom(status, json!({"message": message.to_string()}))
+    }
 }
 mod pages;
 mod user;

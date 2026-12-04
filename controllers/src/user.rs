@@ -1,17 +1,21 @@
-use crate::AppState;
+use crate::{custom_response::Response, AppState};
 
-use super::custom_response::*;
+use super::custom_response::custom_msg;
 
 use argon2::{
-    password_hash::{PasswordHasher, PasswordVerifier},
     password_hash::phc::PasswordHash,
+    password_hash::{PasswordHasher, PasswordVerifier},
     Argon2,
-
 };
 use models::Token;
 use models::User_ as UserModel;
 
-use rocket::State;
+use rocket::{
+    http::Status,
+    response::status::Custom,
+    serde::json::{json, Json},
+    State,
+};
 use rocket_security::{generate_jwt, Auth, Claims};
 use rusql_alchemy::prelude::*;
 use serde::Deserialize;
@@ -26,37 +30,30 @@ fn hash_password(password: &str) -> String {
         .to_string()
 }
 
-#[derive(Deserialize, Clone)]
-pub struct NewUser {
-    pub username: String,
-    pub email: String,
-    pub password: String,
-    pub verification: String,
-}
-
 #[post("/", format = "json", data = "<new_user>")]
-pub async fn register(new_user: Json<NewUser>, app_state: &State<AppState>) -> Response {
-    let conn = app_state.conn.clone();
-    if new_user.password == new_user.verification
-        && UserModel::create(
-            kwargs!(
-                username = new_user.username,
-                email = new_user.email,
-                password = hash_password(&new_user.password)
-            ),
-            &conn,
-        )
-        .await.is_ok()
+pub async fn register(new_user: Json<UserModel>, app_state: &State<AppState>) -> Response {
+    let ref conn = app_state.conn;
+    match UserModel::get(kwargs!(email = new_user.email), &conn)
+        .await
+        .map_err(|err| custom_msg(Status::InternalServerError, err.to_string()))?
     {
-        Ok(Custom(
-            Status::Created,
-            json!({ "message": "User created successfully" }),
-        ))
-    } else {
-        Err(Custom(
+        Some(_) => Err(custom_msg(
             Status::BadRequest,
-            json!({ "message": "User is already exist or password is not match" }),
-        ))
+            "User is already exist or password is not match",
+        )),
+        None => {
+            let mut user = new_user;
+            user.password = hash_password(&user.password);
+
+            if user.save(conn).await.is_ok() {
+                Ok(custom_msg(Status::Created, "User created successfully"))
+            } else {
+                Err(custom_msg(
+                    Status::InternalServerError,
+                    "Failed to create new user",
+                ))
+            }
+        }
     }
 }
 
@@ -76,7 +73,7 @@ pub async fn authentication(cred: Json<Credential>, app_state: &State<AppState>)
             .is_ok()
         {
             let claims = Claims {
-                sub: user.id.to_string(),
+                sub: user.id.unwrap().to_string(),
                 exp: ONE_WEEK,
                 ..Default::default()
             };
@@ -87,9 +84,9 @@ pub async fn authentication(cred: Json<Credential>, app_state: &State<AppState>)
             return Ok(Custom(Status::Ok, json!({"user": user, "token": token})));
         }
     }
-    Err(Custom(
+    Err(custom_msg(
         Status::Unauthorized,
-        json!({ "message": "email or password is invalid" }),
+        "email or password is invalid",
     ))
 }
 
@@ -100,10 +97,7 @@ pub async fn retrieve(auth: Auth, app_state: &State<AppState>) -> Response {
     if let Ok(Some(user)) = UserModel::get(kwargs!(id == id), &conn).await {
         Ok(Custom(Status::Ok, json!(user)))
     } else {
-        Err(Custom(
-            Status::NotFound,
-            json!({ "message": "User not found" }),
-        ))
+        Err(custom_msg(Status::NotFound, "User not found"))
     }
 }
 
@@ -133,11 +127,8 @@ pub async fn update(
             user.password = password;
         }
         user.update(&conn).await.ok();
-        Ok(Custom(Status::Accepted, json!({"message": "User updated"})))
+        Ok(custom_msg(Status::Accepted, "User updated"))
     } else {
-        Err(Custom(
-            Status::NotFound,
-            json!({ "message": "User not found" }),
-        ))
+        Err(custom_msg(Status::NotFound, "User not found"))
     }
 }
