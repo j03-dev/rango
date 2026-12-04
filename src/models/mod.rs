@@ -2,7 +2,7 @@ use rusql_alchemy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 #[derive(Model, Clone, FromRow, Deserialize, Serialize, Debug)]
-pub struct User_ {
+pub struct User {
     #[field(primary_key = true, auto = true)]
     pub id: Option<Integer>,
     #[field(unique = true)]
