@@ -1,9 +1,6 @@
-#[macro_use]
-extern crate rocket;
-
 use rango::configure;
 
-#[main]
+#[rocket::main]
 async fn main() -> Result<(), rocket::Error> {
     configure().await?.launch().await?;
     Ok(())
