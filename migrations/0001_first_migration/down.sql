@@ -1,2 +1,1 @@
-DROP TABLE User_;
-DROP TABLE Token;
+DROP TABLE User;
