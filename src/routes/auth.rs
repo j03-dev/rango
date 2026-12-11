@@ -38,17 +38,15 @@ pub async fn login(cred: Json<Cred>, state: &State<AppState>) -> Result<Value, A
     let conn = &state.conn;
     let cred = cred.into_inner();
 
-    let Some(user) = User::get(kwargs!(email = cred.email), conn).await? else {
-        return Err(ApiError::InvalidCredentials);
-    };
+    if let Some(user) = User::get(kwargs!(email = cred.email), conn).await?
+        && user.password == cred.password
+    {
+        let user_id = user.id.ok_or(ApiError::MissingUserId)?;
+        let claims = Claims::new(user_id.to_string(), Duration::from_secs(3600))?;
+        let token = rocket_security::generate_jwt(&claims)?;
 
-    if user.password != cred.password {
-        return Err(ApiError::InvalidCredentials);
+        Ok(json!({ "token": token }))
+    } else {
+        Err(ApiError::InvalidCredentials)
     }
-
-    let user_id = user.id.ok_or(ApiError::MissingUserId)?;
-    let claims = Claims::new(user_id.to_string(), Duration::from_secs(3600))?;
-    let token = rocket_security::generate_jwt(&claims)?;
-
-    Ok(json!({ "token": token }))
 }
