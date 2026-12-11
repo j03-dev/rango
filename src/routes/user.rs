@@ -7,7 +7,7 @@ use crate::error::ApiError;
 use crate::{config::state::AppState, models::user::User};
 
 #[get("/")]
-pub async fn me(auth: Auth, state: &State<AppState>) -> Result<Value, ApiError> {
+pub async fn me(auth: Auth, state: &State<AppState>) -> Result<Value, ApiError<'_>> {
     let conn = &state.conn;
     let user_id = auth
         .subject
@@ -16,7 +16,7 @@ pub async fn me(auth: Auth, state: &State<AppState>) -> Result<Value, ApiError> 
 
     let user = User::get(kwargs!(id = user_id), conn)
         .await?
-        .ok_or_else(|| ApiError::NotFound("User not found".to_owned()))?;
+        .ok_or_else(|| ApiError::NotFound("User not found"))?;
 
     Ok(json!({ "user": user }))
 }

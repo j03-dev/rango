@@ -12,7 +12,7 @@ use crate::error::ApiError;
 use crate::{config::state::AppState, models::user::User};
 
 #[post("/register", format = "json", data = "<user>")]
-pub async fn register(user: Json<User>, state: &State<AppState>) -> Result<Value, ApiError> {
+pub async fn register(user: Json<User>, state: &State<AppState>) -> Result<Value, ApiError<'_>> {
     let conn = &state.conn;
     let user = user.into_inner();
 
@@ -20,18 +20,14 @@ pub async fn register(user: Json<User>, state: &State<AppState>) -> Result<Value
         .await?
         .is_some()
     {
-        return Err(ApiError::Conflict(
-            "A user with this email already exists".to_owned(),
-        ));
+        return Err(ApiError::Conflict("A user with this email already exists"));
     }
 
     if User::get(kwargs!(name = user.name.clone()), conn)
         .await?
         .is_some()
     {
-        return Err(ApiError::Conflict(
-            "A user with this name already exists".to_owned(),
-        ));
+        return Err(ApiError::Conflict("A user with this name already exists"));
     }
 
     let new_user = user.save(conn).await?;
@@ -45,7 +41,7 @@ pub struct Cred {
 }
 
 #[post("/login", format = "json", data = "<cred>")]
-pub async fn login(cred: Json<Cred>, state: &State<AppState>) -> Result<Value, ApiError> {
+pub async fn login(cred: Json<Cred>, state: &State<AppState>) -> Result<Value, ApiError<'_>> {
     let conn = &state.conn;
     let cred = cred.into_inner();
 

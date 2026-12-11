@@ -13,7 +13,7 @@ use thiserror::Error;
 /// logged and exposed as a generic `500 Internal Server Error`. Client errors
 /// are rendered with a machine-readable `code` and a human-readable `message`.
 #[derive(Debug, Error)]
-pub enum ApiError {
+pub enum ApiError<'l> {
     #[error("Invalid email or password")]
     InvalidCredentials,
 
@@ -21,13 +21,13 @@ pub enum ApiError {
     Unauthorized,
 
     #[error("{0}")]
-    BadRequest(String),
+    BadRequest(&'l str),
 
     #[error("{0}")]
-    NotFound(String),
+    NotFound(&'l str),
 
     #[error("{0}")]
-    Conflict(String),
+    Conflict(&'l str),
 
     #[error("User record is missing an ID")]
     MissingUserId,
@@ -39,7 +39,7 @@ pub enum ApiError {
     Token(#[from] rocket_security::Error),
 }
 
-impl ApiError {
+impl<'l> ApiError<'l> {
     /// The HTTP status associated with this error.
     pub fn status(&self) -> Status {
         match self {
@@ -91,7 +91,7 @@ pub fn error_body(code: &str, message: &str) -> Value {
     json!({ "error": { "code": code, "message": message } })
 }
 
-impl<'r> Responder<'r, 'static> for ApiError {
+impl<'r> Responder<'r, 'static> for ApiError<'r> {
     fn respond_to(self, _: &'r Request<'_>) -> response::Result<'static> {
         // Log internal failures with their full source chain before stripping
         // the details from the response.
