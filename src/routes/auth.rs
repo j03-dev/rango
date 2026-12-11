@@ -23,13 +23,6 @@ pub async fn register(user: Json<User>, state: &State<AppState>) -> Result<Value
         return Err(ApiError::Conflict("A user with this email already exists"));
     }
 
-    if User::get(kwargs!(name = user.name.clone()), conn)
-        .await?
-        .is_some()
-    {
-        return Err(ApiError::Conflict("A user with this name already exists"));
-    }
-
     let new_user = user.save(conn).await?;
     Ok(json!({ "user": new_user }))
 }

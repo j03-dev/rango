@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 pub struct User {
     #[field(primary_key = true, auto = true)]
     pub id: Option<Integer>,
-    #[field(unique = true)]
     pub name: String,
     #[field(unique = true, size = 100)]
     pub email: String,
