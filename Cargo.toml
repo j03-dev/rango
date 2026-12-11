@@ -4,8 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies.rocket_security]
-git = "https://github.com/j03-dev/rocket_security"
-branch = "main"
+path = "../rocket_security"
 
 [dependencies.rusql-alchemy]
 version = "0.6.2"
@@ -26,3 +25,4 @@ rocket_cors = "0.6.0"
 tokio = "1.53.3"
 anyhow = "1.0.95"
 argon2 = "0.6.0-pre.1"
+thiserror = "2.0.21"
